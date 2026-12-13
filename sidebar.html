@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-NONCE_TOKEN'; script-src 'nonce-NONCE_TOKEN'">
+<style nonce="NONCE_TOKEN">
+*{box-sizing:border-box}body{height:100vh;padding:0;display:flex;flex-direction:column;gap:7px;color:var(--vscode-foreground);font:var(--vscode-font-size) var(--vscode-font-family)}
+header,nav,footer{display:flex;align-items:center;gap:5px;padding:0 8px;flex-wrap:wrap}
+header{padding-top:7px}input,button{color:inherit;background:var(--vscode-button-secondaryBackground);font:inherit;border:1px solid transparent;padding:4px 6px;border-radius:3px}
+input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);flex:1;min-width:80px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button:hover:enabled{background:var(--vscode-button-secondaryHoverBackground)}
+#run,#open{color:var(--vscode-button-foreground);background:var(--vscode-button-background)}
+main{flex:1;overflow:auto}table{width:100%;border-spacing:0;font:12px var(--vscode-editor-font-family,monospace)}
+td,th{text-align:left;white-space:nowrap;max-width:175px;overflow:hidden;text-overflow:ellipsis;padding:5px 8px;border-right:1px solid var(--vscode-panel-border);border-bottom:1px solid var(--vscode-panel-border)}
+th{cursor:pointer;position:sticky;top:0;background:var(--vscode-sideBar-background);z-index:2;font-family:var(--vscode-font-family)}
+td:first-child,th:first-child{position:sticky;left:0;background:var(--vscode-sideBar-background);font-weight:bold;max-width:125px}th:first-child{z-index:3}
+tbody tr:hover td{background:var(--vscode-list-hoverBackground)}tbody tr.active td{background:var(--vscode-list-activeSelectionBackground);color:var(--vscode-list-activeSelectionForeground)}
+#columns{padding:6px;line-height:2}#columns label{white-space:nowrap}#columns input{min-width:auto;vertical-align:middle}#empty{padding:8px 14px;line-height:1.6}
+footer{padding:7px 9px;border-top:1px solid var(--vscode-panel-border);font-size:11px;color:var(--vscode-descriptionForeground)}
+#summary{padding:0 9px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:105px;overflow:auto;font:12px/1.6 var(--vscode-editor-font-family,monospace)}
+</style></head>
+<body>
+<header><button id="run">▶ Run</button><button id="console">›_ Command</button><button id="save">Save</button><button id="load">Load</button></header>
+<nav><input id="find" placeholder="Filter variables" aria-label="Filter variables"><button id="toggle">Columns</button></nav>
+<section id="columns" hidden></section>
+<main><table><thead></thead><tbody></tbody></table><div id="empty">Open a Python file and press Ctrl+Alt+Enter to start a session. Use Alt+Enter to run selected code.</div></main>
+<div id="summary"></div>
+<nav id="actions"><button id="open">Open</button><button id="stats">Statistics</button><button id="rename">Rename</button><button id="duplicate">Duplicate</button><button id="transpose">Transpose</button><button id="delete">Delete</button></nav>
+<footer id="count"></footer>
+<script nonce="NONCE_TOKEN">
+const api=acquireVsCodeApi(),$=x=>document.getElementById(x);
+const fields={name:'Name',preview:'Value',shape:'Size',dtype:'Class',size:'Bytes',min:'Min',max:'Max',mean:'Mean',std:'Std'};
+let {cols=['name','preview','shape','dtype','size'],sort='name',dir=1,selected=''}=api.getState()||{};
+let items=[],running=false;
+function post(op){api.postMessage({op,name:selected})}
+for(const btn of document.querySelectorAll('button'))btn.onclick=()=>post(btn.id);
+$('toggle').onclick=()=>$('columns').hidden=!$('columns').hidden;
+$('find').oninput=draw;
+for(const key of Object.keys(fields)){
+ const label=document.createElement('label'), box=document.createElement('input');
+ box.type='checkbox';box.checked=cols.includes(key);box.disabled=key==='name';
+ box.onchange=()=>{cols=Object.keys(fields).filter(k=>k===key?box.checked:cols.includes(k));draw()};
+ label.append(box,fields[key]+' ');$('columns').append(label);
+}
+function details(x){
+ for(const b of $('actions').children)b.disabled=!x||(['open','stats'].includes(b.id)&&x.kind==='other')||(b.id==='transpose'&&!['array','frame'].includes(x.kind));
+ $('summary').textContent=x?[x.name,x.dtype,x.shape,x.size?x.size.toLocaleString()+' B':''].filter(Boolean).join('  ')+'\n'+['min','max','mean','std'].filter(k=>x[k]!=null).map(k=>fields[k]+' '+x[k]).join('   '):'';
+}
+function remember(){api.setState({cols,sort,dir,selected})}
+function draw(){
+ const head=document.querySelector('thead'),body=document.querySelector('tbody');
+ head.replaceChildren();body.replaceChildren();
+ const h=head.insertRow();
+ for(const k of cols){
+  const th=document.createElement('th');th.textContent=fields[k]+(sort===k?(dir===1?' ↑':' ↓'):'');
+  th.onclick=()=>{dir=sort===k?-dir:1;sort=k;draw()};h.append(th);
+ }
+ const rows=items.filter(x=>x.name.toLowerCase().includes($('find').value.toLowerCase()));
+ rows.sort((a,b)=>dir*(['min','max','mean','std','size'].includes(sort)?Number(a[sort]??-Infinity)-Number(b[sort]??-Infinity):String(a[sort]).localeCompare(String(b[sort]),undefined,{numeric:true})));
+ for(const x of rows){
+  const tr=body.insertRow();tr.tabIndex=0;
+  if(x.name===selected)tr.className='active';
+  for(const k of cols){
+   const td=tr.insertCell();td.textContent=x[k]??'—';td.title=td.textContent;
+  }
+  tr.onclick=()=>{body.querySelector('.active')?.classList.remove('active');tr.classList.add('active');selected=x.name;details(x);remember()};
+  tr.ondblclick=()=>{tr.onclick();if(x.kind!=='other')post('open')};
+  tr.onkeydown=e=>{if(e.key==='Enter')tr.ondblclick();if(e.key==='F2'){tr.onclick();post('rename')}};
+ }
+ $('empty').hidden=!!rows.length;
+ $('empty').textContent=items.length?'No matching variables.':'Open a Python file and press Ctrl+Alt+Enter. Use Alt+Enter for selected code.';
+ $('count').textContent=(running?'● Python  ·  ':'○ Idle  ·  ')+rows.length+' / '+items.length+' variables';
+ details(rows.find(x=>x.name===selected));remember();
+}
+window.addEventListener('message',({data:m})=>{
+ if(m.focus){$('find').focus();return}
+ if(m.items){items=m.items;running=m.running}
+ if(m.stats){const x=items.find(a=>a.name===m.name);if(x)Object.assign(x,m.stats)}
+ draw();
+});
+draw();post('ready');
+</script></body></html>

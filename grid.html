@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-NONCE_TOKEN'; script-src 'nonce-NONCE_TOKEN'">
+<style nonce="NONCE_TOKEN">
+*{box-sizing:border-box}body{height:100vh;display:flex;flex-direction:column;margin:0;padding:0;background:var(--vscode-editor-background,#142030);color:var(--vscode-editor-foreground,#edf3fc);font:13px var(--vscode-font-family,sans-serif)}
+header,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px}
+strong{font-size:20px}#meta{opacity:.8}#undo{margin-left:auto}nav{padding-top:0}
+button,input{padding:5px 8px;color:inherit;background:var(--vscode-input-background,#24364c);border:1px solid var(--vscode-panel-border,#485268);border-radius:4px;font:inherit}
+button{cursor:pointer}button:enabled:hover,#go{background:var(--vscode-button-background,#007d87);color:var(--vscode-button-foreground,white)}button:disabled{opacity:.4;cursor:default}
+input{width:63px}main{overflow:auto;flex:1;min-height:0}table{border-spacing:0;font:13px var(--vscode-editor-font-family,monospace);width:100%}td,th{height:31px;min-width:106px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;padding:5px 10px;border-right:1px solid var(--vscode-panel-border,#34435a);border-bottom:1px solid var(--vscode-panel-border,#34435a)}
+th{background:var(--vscode-sideBar-background,#1c2a3d);position:sticky;top:0;z-index:2}tbody th,thead th:first-child{left:0;min-width:54px}tbody th{z-index:1;top:auto}thead th:first-child{z-index:3}
+tbody tr:nth-child(even){background:var(--vscode-tree-tableOddRowsBackground,#8881)}td:focus,td:focus-within{outline:2px solid var(--vscode-focusBorder,#00c2be);outline-offset:-2px;background:var(--vscode-list-hoverBackground,#204760)}td input{width:100%;padding:2px}footer{font-size:12px;opacity:.86}#span{margin-right:auto}
+</style></head>
+<body><header><strong id="name"></strong><span id="meta"></span><button id="copy">Copy page</button><button id="undo" title="Undo the most recent cell edit in the session">↶ Undo last edit</button></header>
+<nav><label>Row <input id="r" value="0"></label><label>Col <input id="c" value="0"></label><label id="layer">Layer <input id="l" value="0"></label><button id="go">Go</button>
+<button id="up" title="Previous 100 rows">↑</button><button id="down" title="Next 100 rows">↓</button><button id="left" title="Previous 16 columns">←</button><button id="right" title="Next 16 columns">→</button></nav>
+<main><table></table></main><footer><span id="span"></span><span id="hint">Double-click to edit · Enter saves · Esc cancels</span></footer>
+<script nonce="NONCE_TOKEN">
+const api=acquireVsCodeApi(), $=id=>document.getElementById(id);
+let p,busy=false;
+function send(op,other={}){
+ if(busy)return;
+ busy=true;api.postMessage({op,name:p.name,version:p.version,l:p.l,...other});
+}
+$('copy').onclick=()=>{
+ const tmp=document.createElement('textarea');
+ tmp.value=p.data.map(row=>row.join('\t')).join('\n');
+ document.body.append(tmp);tmp.select();document.execCommand('copy');tmp.remove();
+};
+function move(r,c,l){send('page',{r,c,l})}
+$('go').onclick=()=>move(...['r','c','l'].map(id=>parseInt($(id).value,10)||0));
+for(const id of ['r','c','l'])$(id).onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+$('up').onclick=()=>move(p.r-100,p.c,p.l);
+$('down').onclick=()=>move(p.r+100,p.c,p.l);
+$('left').onclick=()=>move(p.r,p.c-16,p.l);
+$('right').onclick=()=>move(p.r,p.c+16,p.l);
+$('undo').onclick=()=>send('undo');
+function cell(tr,tag,text){
+ const el=document.createElement(tag);el.textContent=text;el.title=text;tr.append(el);return el;
+}
+function edit(el,i,j,old){
+ if(el.firstElementChild||busy)return;
+ if(!p.editable[j]||old.length>=512){$('hint').textContent='Read-only or truncated cell';return}
+ const input=document.createElement('input');input.value=old;el.replaceChildren(input);input.focus();input.select();
+ input.onblur=()=>el.textContent=old;
+ input.onkeydown=e=>{
+  e.stopPropagation();
+  if(e.key==='Escape')el.focus();
+  if(e.key==='Enter'){
+    const value=input.value;el.focus();
+    if(value!==old)send('set',{row:p.r+i,col:p.c+j,value,old});
+  }
+ };
+}
+window.addEventListener('message',e=>{
+ const reset=!p||['name','r','c','l'].some(k=>p[k]!==e.data[k]);
+ p=e.data;busy=false;
+ $('name').textContent=p.name;$('meta').textContent=p.dtype+'   '+p.shape+(p.size?'   ·   '+p.size.toLocaleString()+' B':'');
+ for(const k of ['r','c','l'])$(k).value=p[k];
+ $('layer').hidden=p.nl<=1;$('undo').disabled=!p.undo;
+ $('up').disabled=!p.r;$('down').disabled=p.r+100>=p.nr;
+ $('left').disabled=!p.c;$('right').disabled=p.c+16>=p.nc;
+ $('span').textContent=p.data.length&&p.headers.length?'Rows '+p.r+'–'+(p.r+p.data.length-1)+' / '+p.nr+'   ·   Cols '+p.c+'–'+(p.c+p.headers.length-1)+' / '+p.nc:'Empty';
+ $('hint').textContent=p.editable.some(Boolean)?'Double-click to edit · Enter saves · Esc cancels':'Read only';
+ const table=document.querySelector('table'),main=document.querySelector('main');
+ const top=main.scrollTop,left=main.scrollLeft;table.replaceChildren();
+ const h=table.createTHead().insertRow();cell(h,'th','#');p.headers.forEach(x=>cell(h,'th',x));
+ const body=table.createTBody();
+ p.data.forEach((row,i)=>{
+  const tr=body.insertRow();cell(tr,'th',p.labels[i]);
+  row.forEach((v,j)=>{
+   const el=cell(tr,'td',v);el.tabIndex=0;
+   el.onpaste=e=>{
+    if(e.target!==el)return;
+    e.preventDefault();
+    const text=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/\n$/,'');
+    if(!text)return;
+    send('paste',{row:p.r+i,col:p.c+j,cells:text.split('\n').map(s=>s.split('\t'))});
+   };
+   el.ondblclick=()=>edit(el,i,j,v);
+   el.onkeydown=e=>{
+    if(['Enter','F2'].includes(e.key))edit(el,i,j,v);
+    const d={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];
+    if(d){e.preventDefault();body.rows[i+d[0]]?.cells[j+1+d[1]]?.focus()}
+   };
+  });
+ });
+ main.scrollTo(reset?0:left,reset?0:top);
+});
+api.postMessage({op:'ready'});
+</script></body></html>
