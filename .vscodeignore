@@ -1,0 +1,7 @@
+.vscode/**
+.gitignore
+tests/**
+__pycache__/**
+**/*.pyc
+*.vsix
+*.npz
