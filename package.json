@@ -1,0 +1,201 @@
+{
+  "name": "python-variable-explore",
+  "displayName": "Python Variable Explore",
+  "publisher": "sarahsalary",
+  "version": "2.0.0",
+  "description": "Explore Python variables, edit NumPy matrices and pandas DataFrames, and save arrays in a persistent interactive workspace.",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.js",
+  "categories": [
+    "Data Science"
+  ],
+  "activationEvents": [
+    "onView:pyws.variables"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "pyws.run",
+        "title": "Run Python File in Workspace",
+        "category": "PyWorkspace",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "pyws.selection",
+        "title": "Run Selection or Line",
+        "category": "PyWorkspace",
+        "icon": "$(run)"
+      },
+      {
+        "command": "pyws.console",
+        "title": "Python Command",
+        "category": "PyWorkspace",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "pyws.reset",
+        "title": "Stop and Clear Session",
+        "category": "PyWorkspace",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "pyws.filter",
+        "title": "Filter Variables",
+        "category": "PyWorkspace",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "pyws.refresh",
+        "title": "Refresh Variables",
+        "category": "PyWorkspace",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pyws.show",
+        "title": "Open Variable",
+        "category": "PyWorkspace",
+        "icon": "$(table)"
+      },
+      {
+        "command": "pyws.interpreter",
+        "title": "Set Python Executable",
+        "category": "PyWorkspace",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "pyws.save",
+        "title": "Save Arrays and Scalars",
+        "category": "PyWorkspace",
+        "icon": "$(save)"
+      },
+      {
+        "command": "pyws.load",
+        "title": "Load NPZ Workspace",
+        "category": "PyWorkspace",
+        "icon": "$(folder-opened)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pyworkspace",
+          "title": "PyWorkspace",
+          "icon": "workspace.svg"
+        }
+      ]
+    },
+    "views": {
+      "pyworkspace": [
+        {
+          "id": "pyws.variables",
+          "name": "Workspace",
+          "type": "webview"
+        }
+      ]
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "pyws.run",
+          "when": "editorLangId == python",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "pyws.selection",
+          "when": "editorLangId == python",
+          "group": "1_modification@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "pyws.console",
+          "when": "view == pyws.variables",
+          "group": "navigation@0"
+        },
+        {
+          "command": "pyws.filter",
+          "when": "view == pyws.variables",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pyws.refresh",
+          "when": "view == pyws.variables",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pyws.reset",
+          "when": "view == pyws.variables",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pyws.show",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "pyws.run",
+        "key": "ctrl+alt+enter",
+        "when": "editorTextFocus && editorLangId == python"
+      },
+      {
+        "command": "pyws.selection",
+        "key": "alt+enter",
+        "when": "editorTextFocus && editorLangId == python"
+      }
+    ],
+    "configuration": {
+      "title": "PyWorkspace",
+      "properties": {
+        "pyworkspace.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the Python executable. Empty uses the Python extension or PATH."
+        }
+      }
+    }
+  },
+  "author": {
+    "name": "Sarah Salary"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sarahsalary/python-variable-explorer.git"
+  },
+  "homepage": "https://github.com/sarahsalary/python-variable-explorer#readme",
+  "bugs": {
+    "url": "https://github.com/sarahsalary/python-variable-explorer/issues"
+  },
+  "keywords": [
+    "python",
+    "variable explorer",
+    "numpy",
+    "pandas",
+    "matrix editor",
+    "workspace",
+    "array viewer",
+    "data science"
+  ],
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "scripts": {
+    "test": "python tests/kernel_test.py && node tests/host.js",
+    "package": "vsce package"
+  }
+}

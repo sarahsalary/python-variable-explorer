@@ -1,0 +1,3 @@
+Copyright (c) 2026 Sarah Salary. All rights reserved.
+
+You may install and use this extension. No additional permission to redistribute, sublicense or create derivative works is granted by this notice. Rights granted under the terms of the hosting platforms remain unaffected.
