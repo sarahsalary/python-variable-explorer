@@ -1,5 +1,8 @@
 # Python Variable Explore
+[![Open VSX](https://img.shields.io/open-vsx/v/sarah-salary/python-variable-explore)](https://open-vsx.org/extension/sarah-salary/python-variable-explore)
 
+**Published on Open VSX Registry:**  
+https://open-vsx.org/extension/sarah-salary/python-variable-explore
 Inspect and edit live NumPy arrays and pandas DataFrames without adding imports to your scripts. Run a whole Python file, change one cell in the grid, then evaluate an expression against the edited data.
 
 ## Try it in a minute
