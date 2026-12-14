@@ -1,5 +1,6 @@
 # Python Variable Explore
 [![Open VSX](https://img.shields.io/open-vsx/v/sarah-salary/python-variable-explore)](https://open-vsx.org/extension/sarah-salary/python-variable-explore)
+https://marketplace.visualstudio.com/items?itemName=sarah-salary.python-variable-explore
 
 **Published on Open VSX Registry:**  
 https://open-vsx.org/extension/sarah-salary/python-variable-explore
